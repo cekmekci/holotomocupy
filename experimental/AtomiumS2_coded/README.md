@@ -371,6 +371,18 @@ n = nz = 2048 >> bin     nobj = nzobj = n + n//4     ncode = 8192 >> bin
 | 1 | 1024 | 1280 | 4096 | 512 | 768 | 8 |
 | 0 | 2048 | 2560 | 8192 | 768 | 896 | 4 |
 
+**THIS TABLE AND `runs/baseline/` DISAGREE ON THE ITERATION COUNTS, and the
+table is the one that was actually run.** The committed configs say
+`0 -> 256 -> 512` (pass 1) and `0 -> 256 -> 512 -> 768` (pass 2); the table
+says `0 -> 512 -> 768 -> 896`. The finished volume on eagle,
+`before_runs_update/rec/refined/checkpoints/checkpoint_0896.h5` -- the one
+`Desktop/plot_style/compare_sdca_md` reads -- is at iteration 896, so the
+table's 512/256/128 per rung is what produced it and the configs drifted
+afterwards. [`../AtomiumS2/runs/baseline`](../AtomiumS2/runs/baseline), the
+multi-distance comparison arm, matches the TABLE for that reason. Decide which
+one this folder should be and make the other follow; until then, do not assume
+a rerun of `runs/baseline` reproduces `checkpoint_0896.h5`.
+
 ---
 
 ## Things that will bite

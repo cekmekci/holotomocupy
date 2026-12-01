@@ -213,8 +213,24 @@ class Reader:
         nread = self.nobj * ups                     # projection-grid width
         with h5py.File(obj_file, 'r', driver="mpio", comm=self.comm) as fid:
             obj_ds_re = fid[f'/exchange/obj_init_re{self.paganin}_{self.bin}']
-            im_key = f'/exchange/obj_init_im{self.paganin}_{self.bin}'
-            obj_ds_im = fid[im_key] if im_key in fid else None
+            # TWO SPELLINGS, and only the second one is ever on disk.  Every
+            # steps15.py writes the imaginary half as `obj_init_imag...`
+            # (AtomiumS2/steps15.py:843, AtomiumS1_HT_RD300/steps15.py:1334),
+            # while this read used to look for `obj_init_im...` only -- so the
+            # key was never found, obj_ds_im stayed None, and the branch below
+            # silently filled the seed's imaginary part with zeros.  No error
+            # was raised anywhere, so every MD reconstruction to date started
+            # from a beta=0 seed.  Both names are accepted now; `_im` stays
+            # first so a file that really does carry it still wins.
+            im_key = next(
+                (k for k in (f'/exchange/obj_init_im{self.paganin}_{self.bin}',
+                             f'/exchange/obj_init_imag{self.paganin}_{self.bin}')
+                 if k in fid), None)
+            obj_ds_im = fid[im_key] if im_key is not None else None
+            if self.rank == 0:
+                logger.info(f"obj_init imaginary part: "
+                            + (f"{im_key}" if im_key is not None else
+                               "NOT FOUND, seeding imag with 0"))
             nzobj0, nobj0 = obj_ds_re.shape[:2]
             if nread > nobj0:
                 raise ValueError(

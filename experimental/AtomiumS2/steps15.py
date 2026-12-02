@@ -807,27 +807,48 @@ else:
         cl_mpi5.redist(local_recPag, psi_z, direction='backward')
         del local_recPag
 
-        # --- Build complex psi and run FBP on each rank for its z-range ---
-        psi_z_c = np.empty((ntheta, local_nz, nobj_bin), dtype='complex64')
-        psi_z_c.real[:] = psi_z
-        psi_z_c.imag[:] = psi_z / paganin
-        del psi_z
-
-        rec_loc = np.zeros((local_nz, nobj_bin, nobj_bin), dtype='complex64')
+        # --- Run FBP on each rank for its z-range ---
+        # REAL FBP, AND beta = delta / paganin FORMED AFTERWARDS.  This used
+        # to build psi = delta + 1j*delta/paganin and run ONE COMPLEX FBP,
+        # relying on RT's linearity to carry the second channel through.  RT
+        # is linear (checked: 1e-7), but it also returns a ~9% IMAGINARY part
+        # for a purely REAL input -- an artefact of the NUFFT gridding, which
+        # is exactly why RT discards it on the float32 path (tomo.py:267).
+        # Through a complex FBP that artefact lands in the output's imaginary
+        # channel:
+        #
+        #     rec.imag = Im[RT(delta)] + Re[RT(delta)]/paganin
+        #                ~9% artefact    0.83% signal, at paganin=120
+        #
+        # so the stored beta was ~11x more artefact than beta -- measured on
+        # this scan's own bin-2 seed, rms(imag - real/paganin) was 61% of
+        # rms(imag).  It went unnoticed for as long as it did because
+        # reader.py never actually loaded the imaginary dataset (it looked for
+        # `obj_init_im...`, step 5 writes `obj_init_imag...`), so every
+        # reconstruction silently started from beta=0 regardless.
+        #
+        # Doing the FBP in float32 and scaling afterwards is both correct and
+        # cheaper: the artefact is dropped by RT itself, the real part no
+        # longer picks up the Im[RT]/paganin cross-term it used to (0.075%),
+        # and the transform moves half as many bytes.
+        rec_loc = np.zeros((local_nz, nobj_bin, nobj_bin), dtype='float32')
 
         cl_tomo = Tomo(nobj_bin, nchunk, theta, mask_r=0.9)
+        # Sized on complex64 even though the buffers are float32 now: Tomo.fbp
+        # widens to complex64 internally (_filter_sino, RT), so this is the
+        # footprint that actually has to fit.
         nbytes  = 2 * (ntheta * nchunk * nobj_bin + nchunk * nobj_bin**2) * np.dtype('complex64').itemsize
         cl      = Chunking(nbytes, nchunk)
 
         @cl.gpu_batch(axis_out=0, axis_inp=1, nout=1)
-        def _fbp(_, rec_loc, psi_z_c):
-            rec_loc[:] = cl_tomo.fbp(psi_z_c, 'ramp')
+        def _fbp(_, rec_loc, psi_z):
+            rec_loc[:] = cl_tomo.fbp(psi_z, 'ramp')
 
         logger.info(f'step5 bin={bin}: FBP start, local_nz={local_nz}, nobj_bin={nobj_bin}')
-        _fbp(cl, rec_loc, psi_z_c)
+        _fbp(cl, rec_loc, psi_z)
         logger.info(f'step5 bin={bin}: FBP done')
         logger.info(f'step5 bin={bin}: rank {rank:4d}  fbp norm = {np.linalg.norm(rec_loc):.6e}')
-        del psi_z_c
+        del psi_z
 
         paganin_tag = int(paganin) if paganin == int(paganin) else paganin
         if rank == 0 and not os.path.exists(fpath_obj):
@@ -844,8 +865,11 @@ else:
                                        shape=(nobj_bin, nobj_bin, nobj_bin), dtype='float32')
             for _i0 in range(0, local_nz, _wbatch):
                 _i1 = min(_i0 + _wbatch, local_nz)
-                re_ds[z_start + _i0 : z_start + _i1] = rec_loc[_i0:_i1].real
-                im_ds[z_start + _i0 : z_start + _i1] = rec_loc[_i0:_i1].imag
+                re_ds[z_start + _i0 : z_start + _i1] = rec_loc[_i0:_i1]
+                # beta = delta / paganin, the Paganin assumption itself --
+                # formed here rather than carried through the FBP; see the
+                # comment above the transform.
+                im_ds[z_start + _i0 : z_start + _i1] = rec_loc[_i0:_i1] / paganin
         del rec_loc
 
         if rank == 0:

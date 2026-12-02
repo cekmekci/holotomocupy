@@ -367,21 +367,20 @@ n = nz = 2048 >> bin     nobj = nzobj = n + n//4     ncode = 8192 >> bin
 
 | bin | n | nobj | ncode | start_iter | niter | nchunk |
 |---|---|---|---|---|---|---|
-| 2 | 512 | 640 | 2048 | 0 | 512 | 16 |
-| 1 | 1024 | 1280 | 4096 | 512 | 768 | 8 |
-| 0 | 2048 | 2560 | 8192 | 768 | 896 | 4 |
+| 2 | 512 | 640 | 2048 | 0 | 256 | 16 |
+| 1 | 1024 | 1280 | 4096 | 256 | 512 | 8 |
+| 0 | 2048 | 2560 | 8192 | 512 | 768 | 4 |
 
-**THIS TABLE AND `runs/baseline/` DISAGREE ON THE ITERATION COUNTS, and the
-table is the one that was actually run.** The committed configs say
-`0 -> 256 -> 512` (pass 1) and `0 -> 256 -> 512 -> 768` (pass 2); the table
-says `0 -> 512 -> 768 -> 896`. The finished volume on eagle,
-`before_runs_update/rec/refined/checkpoints/checkpoint_0896.h5` -- the one
-`Desktop/plot_style/compare_sdca_md` reads -- is at iteration 896, so the
-table's 512/256/128 per rung is what produced it and the configs drifted
-afterwards. [`../AtomiumS2/runs/baseline`](../AtomiumS2/runs/baseline), the
-multi-distance comparison arm, matches the TABLE for that reason. Decide which
-one this folder should be and make the other follow; until then, do not assume
-a rerun of `runs/baseline` reproduces `checkpoint_0896.h5`.
+256 iterations per rung, ending at **768**. Corrected 2026-12-02: this table
+used to read 512 / 768 / 896, which matched nothing. The run on Polaris ends
+at `checkpoint_0768.h5` -- checked against the eagle output -- and that is
+what `runs/baseline/`'s configs produce, so the configs were right and the
+table was wrong.
+
+`Desktop/plot_style/compare_sdca_md` still names a `checkpoint_0896.h5`;
+that path is stale for the same reason and wants updating to `0768`.
+[`../AtomiumS2/runs/baseline`](../AtomiumS2/runs/baseline), the
+multi-distance comparison arm, matches these numbers rung for rung.
 
 ---
 

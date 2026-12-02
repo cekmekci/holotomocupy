@@ -51,19 +51,21 @@ which Polaris does not have. Steps 6 and 7 run on Polaris.
 
 ### The ladder
 
-Matched rung for rung to the coded job that produced `checkpoint_0896.h5`,
-i.e. the table in [`AtomiumS2_coded/README.md`](../AtomiumS2_coded/README.md)
-— **not** that folder's committed `runs/baseline` configs, which say
-256/256/256 and disagree with their own README.
+Matched rung for rung to
+[`AtomiumS2_coded/runs/baseline`](../AtomiumS2_coded/runs/baseline)'s
+**configs**: 256 iterations per rung, ending at 768. That folder's README
+rung table says 512/256/128 ending at 896 — the table is wrong, and the
+finished coded run on Polaris ends at `checkpoint_0768.h5`, confirmed against
+the eagle output on 2026-12-02.
 
 ```
-PASS 1   step6  config_step6_bin2_nopos.conf   iter   0 -> 512   positions frozen
-         step6  config_step6_bin1_nopos.conf   iter 512 -> 768
-STEP 7   step7  config_step6_bin1_nopos.conf   --iter 768 --bin 0 --ntheta 1800
+PASS 1   step6  config_step6_bin2_nopos.conf   iter   0 -> 256   positions frozen
+         step6  config_step6_bin1_nopos.conf   iter 256 -> 512
+STEP 7   step7  config_step6_bin1_nopos.conf   --iter 512 --bin 0 --ntheta 1800
                                                --score-radius 0.75
-PASS 2   step6  config_step6_bin2.conf         iter   0 -> 512   <- applies it
-         step6  config_step6_bin1.conf         iter 512 -> 768
-         step6  config_step6_bin0.conf         iter 768 -> 896
+PASS 2   step6  config_step6_bin2.conf         iter   0 -> 256   <- applies it
+         step6  config_step6_bin1.conf         iter 256 -> 512
+         step6  config_step6_bin0.conf         iter 512 -> 768
 ```
 
 | bin | nz = n | nzobj = nobj | nchunk | lam_laplacian |
@@ -134,28 +136,14 @@ Step 6 and step 7 never read `data{k}`, the flats/darks, or the unbinned
 396, 412`). Ship a slim copy, ~164 GB instead of ~347 GB:
 
 ```bash
-SRC=/data3/cekmekci/AtomiumS2_md/AtomiumS2_HT_007nm.h5
-DST=/data3/cekmekci/AtomiumS2_md/slim/AtomiumS2_HT_007nm.h5
-mkdir -p "$(dirname "$DST")"
-python - <<'EOF'
-import h5py, os
-src = '/data3/cekmekci/AtomiumS2_md/AtomiumS2_HT_007nm.h5'
-dst = '/data3/cekmekci/AtomiumS2_md/slim/AtomiumS2_HT_007nm.h5'
-keep = ['cshifts_final', 'shrink', 'theta', 'z1', 'energy',
-        'detector_pixelsize', 'focusdetectordistance', 'voxelsize']
-keep += [f'pdata{k}_{b}' for k in range(4) for b in range(3)]
-keep += [f'pref_{b}' for b in range(3)] + [f'pref_end_{b}' for b in range(3)]
-with h5py.File(src, 'r') as f, h5py.File(dst, 'w') as g:
-    g.create_group('exchange')
-    for k in keep:
-        if f'/exchange/{k}' not in f:
-            print('MISSING', k); continue
-        f.copy(f[f'/exchange/{k}'], g['/exchange'], name=k)
-        print('copied', k, f[f'/exchange/{k}'].shape)
-EOF
-cp /data3/cekmekci/AtomiumS2_md/AtomiumS2_HT_007nm_obj.h5 \
-   /data3/cekmekci/AtomiumS2_md/slim/
+python make_slim.py config_steps15.conf --dry-run   # what it would copy, seconds
+python make_slim.py config_steps15.conf             # -> <path_out>/slim/
 ```
+
+`make_slim.py` reads `ndist` from the data rather than assuming it, takes
+`nlevels` from the config, and fails if any dataset it expects is absent.
+Measured: 26 datasets, 158.7 GB out of a 342.1 GB source. `_proj.h5` and
+`_srdata.h5` are diagnostics and are not copied.
 
 Then Globus `slim/` to `/eagle/APS_IRI/cekmekci/AtomiumS2_md/`, and stripe the
 output trees before the first run (`lfs setstripe` does not create parents):
@@ -185,8 +173,9 @@ it, and ends every `mpiexec` with `|| exit $?`. Stages are selected with
 `RUN_PASS1` / `RUN_STEP7` / `RUN_PASS2` rather than by commenting lines out.
 
 Checkpoint budget on eagle: a bin-0 checkpoint is `2 x 3264³ x 4 B = 278 GB`
-and `checkpoint_step=32` writes 4 of them, ~1.1 TB; bin 1 adds ~280 GB per
-pass. **Budget ~1.7 TB.** Nothing prunes them.
+and `checkpoint_step=32` over bin 0's 256 iterations writes 8 of them,
+~2.2 TB; bin 1 adds ~280 GB per pass, bin 2 ~35 GB per pass.
+**Budget ~2.8 TB.** Nothing prunes them.
 
 ---
 

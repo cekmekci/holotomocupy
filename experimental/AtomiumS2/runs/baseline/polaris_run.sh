@@ -74,8 +74,8 @@
 # volume whose drift has NOT been refined away -- which is the only kind it
 # can honestly measure against.
 #
-#     step6   config_step6_bin2_nopos.conf   iter   0 -> 512
-#     step6   config_step6_bin1_nopos.conf   iter 512 -> 768
+#     step6   config_step6_bin2_nopos.conf   iter   0 -> 256
+#     step6   config_step6_bin1_nopos.conf   iter 256 -> 512
 #
 # STEP 7 reads the pass-1 bin-1 checkpoint, fits the per-angle drift by
 # entropy autofocus, and writes correct_correct3D_extra.txt next to the
@@ -86,9 +86,9 @@
 # reads the file: Reader.read_pos runs solely at start_iter=0, and bin 1 and
 # bin 0 inherit the corrected positions through the checkpoint.
 #
-#     step6   config_step6_bin2.conf   iter   0 -> 512
-#     step6   config_step6_bin1.conf   iter 512 -> 768
-#     step6   config_step6_bin0.conf   iter 768 -> 896
+#     step6   config_step6_bin2.conf   iter   0 -> 256
+#     step6   config_step6_bin1.conf   iter 256 -> 512
+#     step6   config_step6_bin0.conf   iter 512 -> 768
 #
 # WALLTIME IS A GUESS UNTIL MEASURED.  3 h is what the coded ladder asked for
 # on 24 nodes; this arm has ~2.1x the tomography volume (3264^3 vs 2560^3) on
@@ -115,7 +115,7 @@
 #     mkdir -p $R/$N/pass1 $R/$N/refined
 #     lfs setstripe -c 8 -S 16M $R/$N/pass1
 #     lfs setstripe -c 8 -S 16M $R/$N/refined
-# Budget ~1.7 TB of checkpoints for the full ladder; nothing prunes them.
+# Budget ~2.8 TB of checkpoints for the full ladder; nothing prunes them.
 # ===========================================================================
 
 # --- user configuration ---
@@ -256,7 +256,7 @@ fi
 # a vertical shift mixes z, so every rank repeats it, and that cost does not
 # amortize past a handful of ranks.
 #
-# --iter 768: the pass-1 bin-1 checkpoint (start_iter=512, niter=768 in
+# --iter 512: the pass-1 bin-1 checkpoint (start_iter=256, niter=512 in
 # config_step6_bin1_nopos.conf).  --bin 0: search on the native bin-1 grid.
 # --ntheta 1800: ALL acquired angles, and it must equal pass 1's own angle
 # count.  scan_theta picks its search angles on an even stride over the FULL
@@ -277,7 +277,7 @@ fi
 if [ "${RUN_STEP7}" = "1" ]; then
     echo "=== step7 START $(date) ==="
     STEP7RANKS=$(( NTOTRANKS < 8 ? NTOTRANKS : 8 ))
-    mpiexec ${HOSTOPT} -n ${STEP7RANKS} --ppn ${NRANKS} --depth=${NDEPTH} --cpu-bind depth --env OMP_NUM_THREADS=${NTHREADS} "${CODE_DIR}/set_affinity_gpu_polaris.sh" python "${CODE_DIR}/step7.py" "${SCRIPT_DIR}/config_step6_bin1_nopos.conf" --iter 768 --bin 0 --ntheta 1800 --score-radius 0.75 || exit $?
+    mpiexec ${HOSTOPT} -n ${STEP7RANKS} --ppn ${NRANKS} --depth=${NDEPTH} --cpu-bind depth --env OMP_NUM_THREADS=${NTHREADS} "${CODE_DIR}/set_affinity_gpu_polaris.sh" python "${CODE_DIR}/step7.py" "${SCRIPT_DIR}/config_step6_bin1_nopos.conf" --iter 512 --bin 0 --ntheta 1800 --score-radius 0.75 || exit $?
 else
     echo "=== step7 SKIPPED (RUN_STEP7=0), reusing $(basename "${EXTRA}") ==="
 fi

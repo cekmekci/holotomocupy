@@ -20,3 +20,8 @@ matplotlib
 tifffile
 nvtx
 dxchange
+# EDF reader, for the ESRF folders' steps15 stage 1 (AtomiumS2, AtomiumL1_*,
+# the AtomiumS1_* esrf_layout).  Was never declared here, so a fresh env
+# imported it only by luck.  tomo5-side only: stage 1 is the one stage that
+# reads raw frames, and it does not run on Polaris.
+fabio

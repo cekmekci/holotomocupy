@@ -3,7 +3,7 @@
 #PBS -l select=10:system=polaris
 #PBS -l place=scatter
 #PBS -l filesystems=home:eagle
-#PBS -l walltime=3:00:00
+#PBS -l walltime=2:00:00
 #PBS -q prod
 #PBS -N AtomS2md_baseline
 #PBS -j oe
@@ -74,8 +74,8 @@
 # volume whose drift has NOT been refined away -- which is the only kind it
 # can honestly measure against.
 #
-#     step6   config_step6_bin2_nopos.conf   iter   0 -> 256
-#     step6   config_step6_bin1_nopos.conf   iter 256 -> 512
+#     step6   config_step6_bin2_nopos.conf   iter   0 -> 256   (niter=257)
+#     step6   config_step6_bin1_nopos.conf   iter 256 -> 512   (niter=513)
 #
 # STEP 7 reads the pass-1 bin-1 checkpoint, fits the per-angle drift by
 # entropy autofocus, and writes correct_correct3D_extra.txt next to the
@@ -86,9 +86,9 @@
 # reads the file: Reader.read_pos runs solely at start_iter=0, and bin 1 and
 # bin 0 inherit the corrected positions through the checkpoint.
 #
-#     step6   config_step6_bin2.conf   iter   0 -> 256
-#     step6   config_step6_bin1.conf   iter 256 -> 512
-#     step6   config_step6_bin0.conf   iter 512 -> 768
+#     step6   config_step6_bin2.conf   iter   0 -> 256   (niter=257)
+#     step6   config_step6_bin1.conf   iter 256 -> 512   (niter=513)
+#     step6   config_step6_bin0.conf   iter 512 -> 768   (niter=769)
 #
 # WALLTIME IS A GUESS UNTIL MEASURED.  3 h is what the coded ladder asked for
 # on 24 nodes; this arm has ~2.1x the tomography volume (3264^3 vs 2560^3) on
@@ -256,7 +256,7 @@ fi
 # a vertical shift mixes z, so every rank repeats it, and that cost does not
 # amortize past a handful of ranks.
 #
-# --iter 512: the pass-1 bin-1 checkpoint (start_iter=256, niter=512 in
+# --iter 512: the pass-1 bin-1 checkpoint (start_iter=256, niter=513 in
 # config_step6_bin1_nopos.conf).  --bin 0: search on the native bin-1 grid.
 # --ntheta 1800: ALL acquired angles, and it must equal pass 1's own angle
 # count.  scan_theta picks its search angles on an even stride over the FULL

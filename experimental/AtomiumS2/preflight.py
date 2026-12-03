@@ -194,6 +194,28 @@ def main():
                 errors.append(f'{p} has {nrow} rows, too few for '
                               f'ntheta={cfg.ntheta}')
 
+    # --- the handoff checkpoint this rung is supposed to leave behind -----
+    # rec_mpi's loop is `range(start_iter, niter)` (rec_mpi.py:602), EXCLUSIVE,
+    # and a checkpoint lands only on `i % checkpoint_step == 0`
+    # (rec_mpi.py:2082).  So the last file this rung writes is at the largest
+    # multiple of checkpoint_step that is <= niter-1.  A downstream rung whose
+    # start_iter is `niter` therefore finds nothing, and because
+    # find_latest_checkpoint keys on the NAME it restarts from the Paganin
+    # seed in silence.  niter = handoff + 1 is the fix, and is what
+    # AtomiumS1_HT_RD300 does (1025 / 1281 / 1537).
+    if cfg.checkpoint_step > 0:
+        last_exec = cfg.niter - 1
+        if last_exec % cfg.checkpoint_step != 0:
+            last_ckpt = (last_exec // cfg.checkpoint_step) * cfg.checkpoint_step
+            warnings.append(
+                f'niter={cfg.niter} runs to iteration {last_exec}, which is '
+                f'not a multiple of checkpoint_step={cfg.checkpoint_step}: '
+                f'the last checkpoint written will be {last_ckpt:04d}, not '
+                f'{cfg.niter:04d}. A next rung with start_iter={cfg.niter} '
+                f'will not find its input. Use niter='
+                f'{last_ckpt + cfg.checkpoint_step + 1} for a handoff at '
+                f'{last_ckpt + cfg.checkpoint_step}.')
+
     # --- config self-consistency -----------------------------------------
     if len(cfg.rho) != 4:
         errors.append(f'rho has {len(cfg.rho)} entries, expected 4 '

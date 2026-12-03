@@ -203,6 +203,11 @@ def main():
     # find_latest_checkpoint keys on the NAME it restarts from the Paganin
     # seed in silence.  niter = handoff + 1 is the fix, and is what
     # AtomiumS1_HT_RD300 does (1025 / 1281 / 1537).
+    #
+    # This is an rec_mpi property only.  rec_coded_mpi writes a checkpoint at
+    # `niter` unconditionally after its loop (rec_coded_mpi.py:628-642), so
+    # the coded folders' round niter values are correct for THAT engine and
+    # must not be "fixed" to match these.
     if cfg.checkpoint_step > 0:
         last_exec = cfg.niter - 1
         if last_exec % cfg.checkpoint_step != 0:

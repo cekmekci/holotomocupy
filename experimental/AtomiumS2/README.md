@@ -68,7 +68,8 @@ PASS 2   step6  config_step6_bin2.conf         iter   0 -> 256   <- applies it
          step6  config_step6_bin0.conf         iter 512 -> 768
 ```
 
-`niter` is the handoff iteration **plus one**. `rec_mpi`'s loop is
+`niter` is the handoff iteration **plus one**, so the configs read 257 / 513
+/ 769 where the coded arm's read 256 / 512 / 768. `rec_mpi`'s loop is
 `range(start_iter, niter)` — exclusive — and checkpoints land only on
 `i % checkpoint_step == 0`, so `niter=256` stops at iteration 255 and the
 newest file is `checkpoint_0224.h5`. The next rung's `start_iter=256` then
@@ -77,6 +78,14 @@ name, so it restarts from the Paganin seed without saying so. `niter=257`
 executes iteration 256 and writes `checkpoint_0256.h5`. Same convention as
 `AtomiumS1_HT_RD300` (1025 / 1281 / 1537). `preflight.py` warns when a config
 breaks it.
+
+**The coded arm's round numbers are not a bug.** `rec_coded_mpi` writes a
+checkpoint at `niter` unconditionally after its loop
+([`rec_coded_mpi.py:628-642`](../../src/holotomocupy/rec_coded_mpi.py#L628)),
+added for precisely this failure mode; `rec_mpi` has no equivalent. The two
+*engines* differ, not the two config sets. The accepted consequence is that
+this arm runs 257 iterations per rung against the coded arm's 256 — one in
+256, at matched handoff points.
 
 | bin | nz = n | nzobj = nobj | nchunk | lam_laplacian |
 |---|---|---|---|---|
